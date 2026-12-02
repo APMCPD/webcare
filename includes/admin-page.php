@@ -107,10 +107,7 @@ function webcare_render_page() {
         <h1><?php echo esc_html__( 'Webcare Connect', 'webcare' ); ?></h1>
         <?php webcare_render_notice(); ?>
 
-        <div class="webcare-card">
-            <h2><?php echo esc_html__( 'Your Webcare setup', 'webcare' ); ?></h2>
-            <?php webcare_render_health_section(); ?>
-        </div>
+        <?php webcare_render_health_section(); ?>
 
         <div class="webcare-card" id="webcare-enquiries">
             <h2><?php echo esc_html__( 'Your website this quarter', 'webcare' ); ?></h2>
@@ -144,10 +141,63 @@ function webcare_render_page() {
     <?php
 }
 
-// Kept as its own function so a later version can swap in real health checks. Since 1.6.0 it shows
-// the setup checklist (includes/admin-charts.php) instead of a "coming soon" note.
 function webcare_render_health_section() {
-    webcare_render_setup_checklist();
+    $stored = get_option( 'webcare_quarterly_report', [] );
+    if ( ! empty( $stored['current'] ) ) {
+        webcare_render_quarterly_report( $stored['current'] );
+        if ( webcare_quarterly_report_unseen( $stored ) ) {
+            webcare_quarterly_report_update( null, $stored );
+        }
+    }
+    echo '<div class="webcare-card"><h2>' . esc_html__( 'Your Webcare setup', 'webcare' ) . '</h2>';
+    webcare_render_setup_checklist( ! empty( $stored['current'] ) );
+    echo '</div>';
+}
+
+function webcare_render_quarterly_report( $report ) {
+    echo '<div class="webcare-card" id="webcare-report"><h2>' . esc_html__( 'Your quarterly report', 'webcare' ) . '</h2>';
+    echo '<p><strong>' . esc_html( $report['period'] ) . '</strong>';
+    if ( '' !== $report['checked_on'] ) {
+        echo ' &middot; ' . esc_html( sprintf( __( 'Checked on %s', 'webcare' ), webcare_date_text( $report['checked_on'] ) ) );
+    }
+    echo '</p>' . wpautop( esc_html( $report['summary'] ) );
+    if ( $report['lights'] ) {
+        echo '<div class="webcare-tiles">';
+        foreach ( $report['lights'] as $tile ) {
+            echo '<div class="webcare-tile webcare-light-' . esc_attr( $tile['light'] ) . '"><strong>' . esc_html( $tile['ask'] ) . '</strong><p>'
+                . esc_html( ucfirst( $tile['light'] ) . ': ' . $tile['label'] ) . '</p>' . esc_html( $tile['line'] ) . '</div>';
+        }
+        echo '</div>';
+    }
+    if ( $report['todo'] ) {
+        echo '<h3>' . esc_html__( 'Things to sort out', 'webcare' ) . '</h3><ul>';
+        foreach ( $report['todo'] as $item ) {
+            echo '<li><strong>' . esc_html( $item['title'] ) . '</strong> <span class="webcare-who">' . esc_html( $item['who_label'] ) . '</span> '
+                . esc_html( $item['when'] ) . wpautop( esc_html( $item['body'] ) ) . '</li>';
+        }
+        echo '</ul>';
+    }
+    if ( $report['figures'] ) {
+        echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Figure', 'webcare' ) . '</th><th>' . esc_html__( 'Value', 'webcare' ) . '</th><th>' . esc_html__( 'Change', 'webcare' ) . '</th></tr></thead><tbody>';
+        foreach ( $report['figures'] as $figure ) {
+            echo '<tr><th scope="row">' . esc_html( $figure['label'] ) . '</th><td>' . esc_html( $figure['value'] ) . '</td><td>' . esc_html( $figure['change'] ) . '</td></tr>';
+        }
+        echo '</tbody></table>';
+    }
+    echo '</div>';
+}
+
+function webcare_quarterly_report_notice() {
+    $screen = get_current_screen();
+    // Not shown on Webcare Connect's own pages (the report card or its menu is already in view there).
+    if ( ! current_user_can( WEBCARE_CAPABILITY ) || ( $screen && false !== strpos( (string) $screen->id, 'webcare' ) ) ) {
+        return;
+    }
+    $stored = get_option( 'webcare_quarterly_report', [] );
+    if ( webcare_quarterly_report_unseen( $stored ) ) {
+        echo '<div class="notice notice-info is-dismissible"><p>' . esc_html__( 'Your new quarterly website report from APM is ready.', 'webcare' )
+            . ' <a href="' . esc_url( admin_url( 'admin.php?page=webcare#webcare-report' ) ) . '">' . esc_html__( 'Read your report', 'webcare' ) . '</a></p></div>';
+    }
 }
 
 /* ------------------------------------------------------------------

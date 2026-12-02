@@ -265,3 +265,43 @@ From 1.7.1, a successful `200` response includes `"review_contact":{"name":"Clai
 - Saved in the option `webcare_reviews` (not autoloaded), with a `received_at` time added. Shown on pages by `[webcare_reviews count="6" show_summary="yes"]`; draws nothing if no reviews are stored.
 - All ratings are shown as sent: there is deliberately no filter by rating. No review schema/JSON-LD is output.
 - Switch off on one site: `add_filter( 'webcare_reviews_endpoint', '__return_false' );`
+
+## Quarterly report push
+
+Reach sends JSON to `POST /wp-json/webcare/v1/quarterly-report` (plugin 1.10.0 onwards). Use `Content-Type: application/json`, `X-Webcare-Timestamp` (Unix seconds within 300 seconds of the site's clock) and `X-Webcare-Signature` (hex HMAC-SHA256). Use the connection key as literal text. Join the following four lines with a single LF and no final newline. Hash the exact bytes sent.
+
+```text
+{timestamp}
+POST
+/webcare/v1/quarterly-report
+{lower-case hex SHA-256 of body}
+```
+
+The body is a JSON object of at most 65,536 bytes. Required fields are integer `version` (1), positive integers `generated_at` (Unix seconds, at most one day ahead) and `report_id`, and non-empty strings `period` (up to 60 characters) and `summary` (up to 2,000 characters). Every listed field in a list item must be present as a string (empty is allowed), or the whole report is refused with 400. Optional `checked_on` is a calendar date in YYYY-MM-DD format. Missing or invalid dates are stored empty.
+
+Optional lists default to empty. Each item is an object with the following string fields. Numbers in brackets give the maximum stored length in characters.
+
+| List | Maximum items | Fields |
+|------|---------------|--------|
+| `lights` | 3 | `key` (find, engage, safe), `ask` (100), `light` (green, amber, red, grey), `label` (40), `line` (400) |
+| `todo` | 3 | `title` (150), `body` (600), `when` (40), `who` (us, look, you, provider, developer), `who_label` (60) |
+| `figures` | 8 | `label` (80), `value` (40), `change` (80, may be empty) |
+
+Unknown fields are ignored. Lights with an unknown key or colour are dropped. Text is cleaned and truncated, with line breaks retained in summary and body. A resend of the current ID replaces the current report. A different ID moves the current report into previous, including when generation times match.
+
+| Status | Meaning |
+|--------|---------|
+| 200 | Saved. Response is `{"ok":true}`. |
+| 400 | Invalid JSON, shape, field, item count or body size. |
+| 401 | Missing key, invalid signature or invalid timestamp. |
+| 404 | Route unavailable, including when the `webcare_quarterly_report_endpoint` filter returns false. |
+| 409 | Generation time is older than the current report. |
+| 429 | Authentication failed and the shared failure limit has been reached. |
+
+Known-answer example (made-up key, body without a trailing newline):
+
+- Key: `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`
+- Timestamp: `1763460000`
+- Body: `{"version":1,"generated_at":1763460000,"report_id":7,"period":"Oct to Dec 2025","summary":"Your website is working well."}`
+- SHA-256 of body: `63c4d82832f29f7a392ec22add18e51a5142340ef2e11399507d18457bfe1842`
+- Signature: `1b26f99c64ba11eafefb6ba4d395d999341ff9b072c59be0a64f9e17fb395f3c`

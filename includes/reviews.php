@@ -48,17 +48,17 @@ function webcare_reviews_max_kept() {
 
 // The text that is signed: timestamp, "POST", the route, and the SHA-256 of the exact body, each on its
 // own line (no newline at the very end).
-function webcare_reviews_signing_string( $timestamp, $raw_body ) {
-    return $timestamp . "\n" . 'POST' . "\n" . '/webcare/v1/reviews' . "\n" . hash( 'sha256', (string) $raw_body );
+function webcare_reviews_signing_string( $timestamp, $raw_body, $route = '/webcare/v1/reviews' ) {
+    return $timestamp . "\n" . 'POST' . "\n" . $route . "\n" . hash( 'sha256', (string) $raw_body );
 }
 
 // The signature a correct sender would use: a lower-case hex HMAC-SHA256 of the signing string.
-function webcare_reviews_signature( $key, $timestamp, $raw_body ) {
-    return hash_hmac( 'sha256', webcare_reviews_signing_string( $timestamp, $raw_body ), $key );
+function webcare_reviews_signature( $key, $timestamp, $raw_body, $route = '/webcare/v1/reviews' ) {
+    return hash_hmac( 'sha256', webcare_reviews_signing_string( $timestamp, $raw_body, $route ), $key );
 }
 
 // Is this a genuine, fresh, correctly signed request? Says only yes or no (never why not).
-function webcare_reviews_request_is_signed( $request ) {
+function webcare_reviews_request_is_signed( $request, $route = '/webcare/v1/reviews' ) {
     $key = webcare_get_connection_key( false );
     if ( '' === $key ) {
         return false;
@@ -81,7 +81,7 @@ function webcare_reviews_request_is_signed( $request ) {
         return false;
     }
 
-    return hash_equals( webcare_reviews_signature( $key, $timestamp, $body ), strtolower( $signature ) );
+    return hash_equals( webcare_reviews_signature( $key, $timestamp, $body, $route ), strtolower( $signature ) );
 }
 
 // Runs before anything is read. Returns true, or an error that WordPress sends instead.
@@ -90,7 +90,15 @@ function webcare_reviews_permission( $request ) {
         if ( ! webcare_reviews_endpoint_enabled() ) {
             return new WP_Error( 'rest_no_route', __( 'No route was found matching the URL and request method.', 'webcare' ), [ 'status' => 404 ] );
         }
-        if ( webcare_reviews_request_is_signed( $request ) ) {
+        return webcare_signed_push_permission( $request, '/webcare/v1/reviews' );
+    } catch ( \Throwable $e ) {
+        return webcare_feed_unauthorised();
+    }
+}
+
+function webcare_signed_push_permission( $request, $route ) {
+    try {
+        if ( webcare_reviews_request_is_signed( $request, $route ) ) {
             return true;
         }
         if ( webcare_feed_is_blocked() ) {

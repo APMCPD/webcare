@@ -12,6 +12,13 @@ function webcare_register_dashboard_widget() {
 
 // Kept light: no remote calls, so the Dashboard stays fast.
 function webcare_render_dashboard_widget() {
+    $stored = get_option( 'webcare_quarterly_report', [] );
+    if ( ! empty( $stored['current']['period'] ) ) {
+        $label = webcare_quarterly_report_unseen( $stored )
+            ? __( 'New quarterly report ready', 'webcare' )
+            : sprintf( __( 'Latest quarterly report: %s', 'webcare' ), $stored['current']['period'] );
+        echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=webcare#webcare-report' ) ) . '">' . esc_html( $label ) . '</a></p>';
+    }
     $support = webcare_get_support_email();
 
     // This quarter so far, in one line (reads the stored monthly totals only; no remote calls).

@@ -309,3 +309,9 @@
         gap: 6px;
     }
 }
+
+.webcare-wrap .webcare-light-green { border-left: 4px solid #378450; }
+.webcare-wrap .webcare-light-amber { border-left: 4px solid #b57a12; }
+.webcare-wrap .webcare-light-red { border-left: 4px solid #b34141; }
+.webcare-wrap .webcare-light-grey { border-left: 4px solid #777; }
+.webcare-wrap .webcare-who { background: #f0f0f1; padding: 2px 6px; border-radius: 3px; }

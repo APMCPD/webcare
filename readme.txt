@@ -4,7 +4,7 @@ Tags: support, maintenance, requests
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.9.2
+Stable tag: 1.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,7 +15,7 @@ One place for your Webcare service details, website health and change requests.
 Webcare is installed on every website we host and manage. It gives the client (Editors and Administrators) one place to:
 
 * see what their Webcare service includes and how to contact us,
-* see their quarterly website health check (coming soon),
+* read their quarterly website health check summary and action list from APM,
 * send us a request for a change, which arrives by email in our shared mailbox, and
 * enter their business details (phone, address, opening hours, services) for Google and AI assistants, and
 * see anonymous quarterly website numbers: visits, page views, most-viewed pages, where visitors came from and which devices they use, and
@@ -143,6 +143,9 @@ Sites running 1.9.0 or later get releases on two schedules. Test sites install a
 WARNING: if the tag does not exactly match the version number inside the plugin (for example the tag says v1.0.2 but the plugin still says 1.0.1), sites will keep offering the same update over and over again.
 
 == Changelog ==
+
+= 1.10.0 =
+* APM Reach can send quarterly reports to Webcare Connect. A notice lets you know when your latest report is ready to read.
 
 = 1.9.2 =
 * On sites with the Complianz cookie banner, visits and enquiry clicks are only counted after the visitor accepts statistics cookies.

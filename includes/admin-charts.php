@@ -369,7 +369,7 @@ function webcare_setup_items( $details = null ) {
     return $items;
 }
 
-function webcare_render_setup_checklist() {
+function webcare_render_setup_checklist( $has_report = false ) {
     $details = function_exists( 'webcare_get_business_details' ) ? webcare_get_business_details() : [];
     $items   = webcare_setup_items( $details );
     $done  = count( array_filter( $items, function ( $item ) {
@@ -393,6 +393,10 @@ function webcare_render_setup_checklist() {
     // Optional, so not counted in the progress: not every clinic takes bookings online.
     if ( empty( $details['booking_url'] ) ) {
         echo '<p class="webcare-help">' . esc_html__( 'Tip: if patients can book online, add your booking link in your business details so Google and AI assistants can point people straight to it.', 'webcare' ) . '</p>';
+    }
+    if ( $has_report ) {
+        echo '<p class="webcare-help">' . esc_html__( 'APM sends your full report to you as a PDF. Email us if you have any questions.', 'webcare' ) . '</p>';
+        return;
     }
     echo '<p class="webcare-help">' . esc_html__( 'Your quarterly website health check comes from APM; we\'ll show a plain-English summary here once it\'s available.', 'webcare' ) . '</p>';
 }

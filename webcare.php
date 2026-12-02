@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Webcare Connect
  * Description: Connects this website to the APM Webcare service: your service details, website health, business details and change requests in one place.
- * Version: 1.9.2
+ * Version: 1.10.0
  * Author: APM
  * License: GPL-2.0+
  * Text Domain: webcare
@@ -10,6 +10,7 @@
  * Requires at least: 5.8
  *
  * Changelog:
+ * 1.10.0 - Show quarterly website reports received from APM Reach.
  * 1.9.2 - On sites with the Complianz cookie banner, visits and enquiry clicks are only counted after the visitor accepts statistics cookies.
  * 1.9.1 - Visitors can opt out using [webcare_optout], Global Privacy Control or a Complianz statistics refusal. Clearer privacy wording, tighter spam limits and removal of the Doctor, Dentist and Optician business types. Tested up to WordPress 7.1.
  * 1.9.0 - Staged updates: test sites get new versions at their next update check; other sites wait 3 days, so a problem can be
@@ -62,7 +63,7 @@ if ( defined( 'WEBCARE_VERSION' ) ) {
 
 // IMPORTANT: this number must always match the "Version:" line in the header above.
 // Bump both together whenever you release an update.
-define( 'WEBCARE_VERSION', '1.9.2' );
+define( 'WEBCARE_VERSION', '1.10.0' );
 
 // Where change requests are emailed by default. A single site can override this by adding
 // define( 'WEBCARE_SUPPORT_EMAIL', '...' ); to its wp-config.php (optional).
@@ -85,6 +86,7 @@ require_once WEBCARE_PATH . 'includes/enquiry-tracking.php';
 require_once WEBCARE_PATH . 'includes/visit-tracking.php';
 require_once WEBCARE_PATH . 'includes/report-feed.php';
 require_once WEBCARE_PATH . 'includes/reviews.php';
+require_once WEBCARE_PATH . 'includes/quarterly-report.php';
 require_once WEBCARE_PATH . 'includes/email-check.php';
 
 // Menu page + styles. (The Business details submenu runs just after the main menu exists.)
@@ -135,6 +137,8 @@ add_filter( 'rest_post_dispatch', 'webcare_feed_no_store', 10, 3 );
 // - Show them with the [webcare_reviews] shortcode (options: count, show_summary).
 // - Switch off on one site with: add_filter( 'webcare_reviews_endpoint', '__return_false' );
 add_action( 'rest_api_init', 'webcare_register_reviews_route' );
+add_action( 'rest_api_init', 'webcare_register_quarterly_report_route' );
+add_action( 'admin_notices', 'webcare_quarterly_report_notice' );
 add_shortcode( 'webcare_reviews', 'webcare_reviews_shortcode' );
 add_shortcode( 'webcare_optout', 'webcare_optout_shortcode' );
 
