@@ -240,6 +240,12 @@ function webcare_handle_request() {
 
     $sent = wp_mail( $support, $subject, $body, $headers );
 
+    $log = get_option( 'webcare_request_log', [] );
+    $log = is_array( $log ) ? $log : [];
+    preg_match( '/^.{0,80}/us', webcare_clean_text( $message, false ), $preview );
+    $log[] = [ 'at' => time(), 'text' => $preview[0] ?? '', 'urgency' => $urgency, 'sent' => (bool) $sent ];
+    update_option( 'webcare_request_log', array_slice( $log, -10 ), false );
+
     if ( ! $sent ) {
         // Didn't go: lift the wait so they can try again straight away.
         delete_transient( $rate_key );
@@ -285,4 +291,20 @@ function webcare_handle_request() {
     }
 
     webcare_redirect( 'sent' );
+}
+
+function webcare_render_recent_requests() {
+    $log = get_option( 'webcare_request_log', [] );
+    if ( ! current_user_can( WEBCARE_CAPABILITY ) || ! is_array( $log ) || ! $log ) {
+        return;
+    }
+    echo '<h3>' . esc_html__( 'Your recent requests', 'webcare' ) . '</h3><ul>';
+    foreach ( array_reverse( $log ) as $request ) {
+        if ( ! is_array( $request ) || ! isset( $request['at'], $request['text'] ) || ! is_numeric( $request['at'] ) ) {
+            continue;
+        }
+        $status = ! empty( $request['sent'] ) ? __( 'Sent', 'webcare' ) : sprintf( __( 'Not sent: please email us at %s', 'webcare' ), webcare_get_support_email() );
+        echo '<li>' . esc_html( wp_date( get_option( 'date_format' ), (int) $request['at'] ) ) . ': ' . esc_html( $request['text'] ) . ' (' . esc_html( $status ) . ')</li>';
+    }
+    echo '</ul>';
 }

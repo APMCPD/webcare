@@ -106,12 +106,20 @@ function webcare_render_page() {
     <div class="wrap webcare-wrap">
         <h1><?php echo esc_html__( 'Webcare Connect', 'webcare' ); ?></h1>
         <?php webcare_render_notice(); ?>
+        <?php webcare_render_glance(); ?>
 
         <?php webcare_render_health_section(); ?>
 
         <div class="webcare-card" id="webcare-enquiries">
             <h2><?php echo esc_html__( 'Your website this quarter', 'webcare' ); ?></h2>
+            <p class="webcare-source"><?php esc_html_e( 'Counted on your website by Webcare Connect', 'webcare' ); ?></p>
             <?php webcare_render_activity_section(); ?>
+        </div>
+
+        <div class="webcare-card" id="webcare-request">
+            <h2><?php echo esc_html__( 'Request a change', 'webcare' ); ?></h2>
+            <?php webcare_render_request_form(); ?>
+            <?php webcare_render_recent_requests(); ?>
         </div>
 
         <div class="webcare-card">
@@ -120,25 +128,94 @@ function webcare_render_page() {
             <p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=webcare-business' ) ); ?>"><?php echo esc_html__( 'Check your business details', 'webcare' ); ?></a></p>
         </div>
 
-        <div class="webcare-card" id="webcare-request">
-            <h2><?php echo esc_html__( 'Request a change', 'webcare' ); ?></h2>
-            <?php webcare_render_request_form(); ?>
-        </div>
-
         <div class="webcare-card" id="webcare-email">
             <h2><?php echo esc_html__( 'Email check', 'webcare' ); ?></h2>
             <?php webcare_render_email_check_section(); ?>
         </div>
 
-        <div class="webcare-card">
+        <?php
+        $msg = sanitize_key( wp_unslash( $_GET['webcare_msg'] ?? '' ) );
+        $fetch = get_option( 'webcare_feed_last_fetch', 0 );
+        $open = current_user_can( 'manage_options' ) && (
+            in_array( $msg, [ 'key_renewed', 'update_ring_saved', 'update_ring_invalid' ], true )
+            || ! webcare_report_feed_enabled() || '' === webcare_get_connection_key( false )
+            || ! is_numeric( $fetch ) || (int) $fetch <= 0
+        );
+        ?>
+        <div class="webcare-card" id="webcare-about">
+        <details<?php echo $open ? ' open' : ''; ?>>
+            <summary><?php esc_html_e( 'About your Webcare service', 'webcare' ); ?></summary>
             <h2><?php echo esc_html__( 'Your service', 'webcare' ); ?></h2>
             <?php webcare_render_service_section(); ?>
+            <?php webcare_render_updates_card(); ?>
+            <?php webcare_render_connection_card(); ?>
+        </details>
         </div>
-
-        <?php webcare_render_updates_card(); ?>
-        <?php webcare_render_connection_card(); ?>
     </div>
     <?php
+}
+
+function webcare_next_report_due() {
+    $next = webcare_quarter_info( 1 );
+    $when = gmmktime( 12, 0, 0, $next['first'], 15, $next['year'] );
+    return sprintf( __( 'Your next report is due in %s', 'webcare' ), wp_date( 'F Y', $when ) );
+}
+
+function webcare_render_glance() {
+    $line = __( 'Not counting yet', 'webcare' );
+    $started = webcare_tracking_enabled() ? webcare_tracking_started_date() : '';
+    if ( $started ) {
+        list( $last, $month ) = webcare_recent_month_keys( 2 );
+        $now = webcare_enquiry_total( webcare_get_enquiry_counts( $month, $month ) );
+        $before = webcare_enquiry_total( webcare_get_enquiry_counts( $last, $last ) );
+        if ( $last < webcare_started_month_key( $started ) ) {
+            $line = sprintf( __( '%d so far this month', 'webcare' ), $now );
+        } elseif ( $now === $before ) {
+            $line = sprintf( __( '%d, the same as last month', 'webcare' ), $now );
+        } else {
+            $line = sprintf( $now > $before ? __( '%d, up from %d last month', 'webcare' ) : __( '%d, down from %d last month', 'webcare' ), $now, $before );
+        }
+    }
+    $tiles[] = [ __( 'Enquiries this month', 'webcare' ), $line, $started ? 'green' : 'grey', '#webcare-enquiries' ];
+    $test = webcare_email_get_last_test();
+    $failures = get_option( 'webcare_mail_failures', [] );
+    $failed = (int) ( $failures['months'][ wp_date( 'Y_m' ) ] ?? 0 );
+    $colour = 'amber';
+    if ( ! $test ) {
+        $line = __( 'No test sent yet', 'webcare' );
+    } elseif ( ! $test['ok'] ) {
+        $colour = 'red';
+        $line = __( 'Last test failed', 'webcare' );
+    } elseif ( $failed ) {
+        $line = sprintf( __( 'Failed emails this month: %d', 'webcare' ), $failed );
+    } else {
+        $colour = 'green';
+        $line = __( 'Last test sent successfully', 'webcare' );
+    }
+    $tiles[] = [ __( 'Emails', 'webcare' ), $line, $colour, '#webcare-email' ];
+    $waiting = 0;
+    foreach ( [ 'update_plugins', 'update_themes' ] as $key ) {
+        $response = get_site_transient( $key )->response ?? [];
+        $waiting += is_array( $response ) ? count( $response ) : 0;
+    }
+    $offers = get_site_transient( 'update_core' )->updates ?? [];
+    foreach ( is_array( $offers ) ? $offers : [] as $offer ) {
+        if ( 'upgrade' === ( $offer->response ?? '' ) ) {
+            ++$waiting;
+        }
+    }
+    $tiles[] = [ __( 'Updates', 'webcare' ), $waiting ? sprintf( __( '%d waiting, APM looks after these', 'webcare' ), $waiting ) : __( 'Up to date', 'webcare' ), $waiting ? 'amber' : 'green', '#webcare-about' ];
+    $report = get_option( 'webcare_quarterly_report', [] )['current'] ?? [];
+    echo '<h2>' . esc_html__( 'At a glance', 'webcare' ) . '</h2><div class="webcare-tiles webcare-glance">';
+    foreach ( $tiles as list( $title, $text, $colour, $anchor ) ) {
+        echo '<div class="webcare-tile webcare-light-' . esc_attr( $colour ) . '"><strong><a href="' . esc_url( $anchor ) . '">' . esc_html( $title ) . '</a></strong><p>' . esc_html( $text ) . '</p></div>';
+    }
+    echo '<div class="webcare-tile webcare-light-' . ( $report ? 'green' : 'grey' ) . '"><strong>' . esc_html__( 'Latest report', 'webcare' ) . '</strong><p>';
+    echo esc_html( $report['period'] ?? __( 'Your first report is on its way', 'webcare' ) );
+    if ( $report ) {
+        echo ' <a href="#webcare-report">' . esc_html__( 'Read it', 'webcare' ) . '</a>';
+    }
+    echo '</p><p>' . esc_html( webcare_next_report_due() ) . '</p></div></div>';
 }
 
 function webcare_render_health_section() {
@@ -156,6 +233,7 @@ function webcare_render_health_section() {
 
 function webcare_render_quarterly_report( $report ) {
     echo '<div class="webcare-card" id="webcare-report"><h2>' . esc_html__( 'Your quarterly report', 'webcare' ) . '</h2>';
+    echo '<p class="webcare-source">' . esc_html__( "From APM's checks", 'webcare' ) . '</p>';
     echo '<p><strong>' . esc_html( $report['period'] ) . '</strong>';
     if ( '' !== $report['checked_on'] ) {
         echo ' &middot; ' . esc_html( sprintf( __( 'Checked on %s', 'webcare' ), webcare_date_text( $report['checked_on'] ) ) );
@@ -178,13 +256,17 @@ function webcare_render_quarterly_report( $report ) {
         echo '</ul>';
     }
     if ( $report['figures'] ) {
-        echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Figure', 'webcare' ) . '</th><th>' . esc_html__( 'Value', 'webcare' ) . '</th><th>' . esc_html__( 'Change', 'webcare' ) . '</th></tr></thead><tbody>';
+        echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Figure', 'webcare' ) . '</th><th>' . esc_html__( 'Value', 'webcare' ) . '</th><th>' . esc_html__( 'Change', 'webcare' ) . '</th><th>' . esc_html__( "Where it's from", 'webcare' ) . '</th></tr></thead><tbody>';
         foreach ( $report['figures'] as $figure ) {
-            echo '<tr><th scope="row">' . esc_html( $figure['label'] ) . '</th><td>' . esc_html( $figure['value'] ) . '</td><td>' . esc_html( $figure['change'] ) . '</td></tr>';
+            echo '<tr><th scope="row">' . esc_html( $figure['label'] ) . '</th><td>' . esc_html( $figure['value'] ) . '</td><td>' . esc_html( $figure['change'] ) . '</td><td>' . esc_html( false !== stripos( $figure['label'], 'Google' ) ? __( 'Your Google profile', 'webcare' ) : __( 'Counted on your website', 'webcare' ) ) . '</td></tr>';
         }
         echo '</tbody></table>';
+        $dates = array_filter( [ webcare_visits_started_date(), webcare_tracking_started_date() ] );
+        if ( $dates && in_array( 'Not counted yet', array_column( $report['figures'], 'value' ), true ) ) {
+            echo '<p>' . esc_html( sprintf( __( "Figures marked 'Not counted yet' are from before your website started counting on %s.", 'webcare' ), webcare_date_text( min( $dates ) ) ) ) . '</p>';
+        }
     }
-    echo '</div>';
+    echo '<p>' . esc_html( webcare_next_report_due() ) . '</p></div>';
 }
 
 function webcare_quarterly_report_notice() {
@@ -492,7 +574,7 @@ function webcare_render_connection_card() {
         return;
     }
     ?>
-    <div class="webcare-card" id="webcare-connection">
+    <div id="webcare-connection">
         <h2><?php echo esc_html__( 'Connection to APM', 'webcare' ); ?></h2>
         <?php if ( ! $feed_on ) : ?>
             <p><?php echo esc_html__( 'The connection to APM is switched off on this website.', 'webcare' ); ?></p>
@@ -585,10 +667,12 @@ function webcare_render_updates_card() {
     $days    = webcare_update_delay_days();
     $updates = get_site_transient( 'update_plugins' );
     $plugin  = plugin_basename( WEBCARE_PATH . 'webcare.php' );
-    $version = $updates->response[ $plugin ]->new_version ?? '';
+    $response = $updates->response ?? null;
+    $version = is_array( $response ) ? ( $response[ $plugin ]->new_version ?? '' ) : '';
     ?>
-    <div class="webcare-card" id="webcare-updates">
+    <div id="webcare-updates">
         <h2><?php esc_html_e( 'Updates', 'webcare' ); ?></h2>
+        <p><?php echo esc_html( webcare_update_count_text() ); ?></p>
         <p><?php echo esc_html( sprintf( __( 'Installed version: %s', 'webcare' ), WEBCARE_VERSION ) ); ?></p>
         <p><?php echo esc_html( $test ? __( 'This site gets updates: straight away (test site)', 'webcare' ) : sprintf( _n( 'This site gets updates: %d day after each release', 'This site gets updates: %d days after each release', $days, 'webcare' ), $days ) ); ?></p>
         <?php

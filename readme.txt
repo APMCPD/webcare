@@ -4,7 +4,7 @@ Tags: support, maintenance, requests
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.10.0
+Stable tag: 1.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -143,6 +143,10 @@ Sites running 1.9.0 or later get releases on two schedules. Test sites install a
 WARNING: if the tag does not exactly match the version number inside the plugin (for example the tag says v1.0.2 but the plugin still says 1.0.1), sites will keep offering the same update over and over again.
 
 == Changelog ==
+
+= 1.11.0 =
+* See enquiries, email checks, updates and your latest report at a glance.
+* See where your figures came from, when your next report is due and whether your recent requests were sent.
 
 = 1.10.0 =
 * APM Reach can send quarterly reports to Webcare Connect. A notice lets you know when your latest report is ready to read.

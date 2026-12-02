@@ -553,9 +553,6 @@ function webcare_render_email_check_section() {
         if ( '' !== $when ) {
             echo '<p>' . esc_html( sprintf( /* translators: %s: date and time */ __( 'Last failure: %s', 'webcare' ), $when ) ) . '</p>';
         }
-        if ( current_user_can( 'manage_options' ) && ! empty( $data['last_reason'] ) && is_string( $data['last_reason'] ) ) {
-            echo '<p>' . esc_html__( 'Reason given:', 'webcare' ) . ' <code>' . esc_html( $data['last_reason'] ) . '</code></p>';
-        }
     } else {
         echo '<p>' . esc_html__( 'No failed emails recorded.', 'webcare' ) . '</p>';
     }
@@ -566,6 +563,10 @@ function webcare_render_email_check_section() {
         return;
     }
 
+    echo '<details><summary>' . esc_html__( 'Technical details', 'webcare' ) . '</summary>';
+    if ( $has_any && ! empty( $data['last_reason'] ) && is_string( $data['last_reason'] ) ) {
+        echo '<p>' . esc_html__( 'Reason given:', 'webcare' ) . ' <code>' . esc_html( $data['last_reason'] ) . '</code></p>';
+    }
     echo '<h3>' . esc_html__( 'Sending setup (Administrators only)', 'webcare' ) . '</h3>';
     echo '<ul class="webcare-list">';
 
@@ -604,7 +605,7 @@ function webcare_render_email_check_section() {
     echo '<h3>' . esc_html__( 'Domain email records (Administrators only)', 'webcare' ) . '</h3>';
     $domain = webcare_email_check_domain();
     if ( '' === $domain ) {
-        echo '<p>' . esc_html__( 'The sending domain could not be worked out, so the records could not be checked.', 'webcare' ) . '</p>';
+        echo '<p>' . esc_html__( 'The sending domain could not be worked out, so the records could not be checked.', 'webcare' ) . '</p></details>';
         return;
     }
 
@@ -644,4 +645,5 @@ function webcare_render_email_check_section() {
         echo '<p class="webcare-help">' . esc_html( sprintf( /* translators: %s: date and time */ __( 'Checked %s', 'webcare' ), $checked ) ) . '</p>';
     }
     echo '<p class="webcare-help">' . esc_html__( 'Found doesn\'t guarantee the record includes your sending service. DKIM (the third record) can\'t be checked from here. Ask APM if emails land in spam.', 'webcare' ) . '</p>';
+    echo '</details>';
 }

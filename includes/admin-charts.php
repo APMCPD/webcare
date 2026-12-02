@@ -131,14 +131,6 @@ function webcare_render_summary_tiles( $visits_on, $clicks_on ) {
         }
         $tiles[] = [ __( 'Enquiries per 100 visits', 'webcare' ), ( null === $rate ) ? '' : number_format_i18n( $rate, 1 ), $note ];
     }
-    if ( $visits_on ) {
-        $device_total = array_sum( $this_v['devices'] );
-        $tiles[]      = [
-            __( 'On a phone', 'webcare' ),
-            ( $device_total > 0 ) ? webcare_percent( $this_v['devices']['mobile'], $device_total ) . '%' : '',
-            __( 'of visits this quarter', 'webcare' ),
-        ];
-    }
     if ( empty( $tiles ) ) {
         return;
     }
@@ -197,7 +189,7 @@ function webcare_render_trend_chart( $visits_on, $clicks_on ) {
     if ( $clicks_on ) {
         webcare_render_month_bars( $rows, 'enquiries', 'enquiry_before', __( 'Enquiries', 'webcare' ), 'webcare-bar-enquiries' );
     }
-    echo '<p class="webcare-help">' . esc_html__( 'The lighter bar is this month so far. Months before counting started are marked with a dash.', 'webcare' ) . '</p>';
+    echo '<p class="webcare-help">' . esc_html__( 'The lighter bar is this month so far. Months before counting started are not shown.', 'webcare' ) . '</p>';
 }
 
 function webcare_render_month_bars( $rows, $field, $before_field, $title, $class ) {
@@ -213,13 +205,19 @@ function webcare_render_month_bars( $rows, $field, $before_field, $title, $class
 
     echo '<div class="webcare-chart">';
     echo '<div class="webcare-chart-title">' . esc_html( $title ) . '</div>';
+    if ( empty( $summary ) ) {
+        echo '<p class="webcare-help">' . esc_html__( 'Not counted yet.', 'webcare' ) . '</p></div>';
+        return;
+    }
     echo '<div class="webcare-columns" role="img" aria-label="' . esc_attr( $label ) . '">';
     foreach ( $rows as $row ) {
-        $before = $row[ $before_field ];
+        if ( $row[ $before_field ] ) {
+            continue;
+        }
         $value  = $row[ $field ];
-        $height = $before ? 0 : webcare_bar_percent( $value, $max );
+        $height = webcare_bar_percent( $value, $max );
         echo '<div class="webcare-column' . ( $row['current'] ? ' is-current' : '' ) . '">';
-        echo '<span class="webcare-column-value" aria-hidden="true">' . ( $before ? esc_html__( 'N/A', 'webcare' ) : esc_html( number_format_i18n( $value ) ) ) . '</span>';
+        echo '<span class="webcare-column-value" aria-hidden="true">' . esc_html( number_format_i18n( $value ) ) . '</span>';
         echo '<span class="webcare-column-track" aria-hidden="true"><span class="webcare-column-bar ' . esc_attr( $class ) . '" style="height:' . esc_attr( (string) $height ) . '%"></span></span>';
         echo '<span class="webcare-column-label" aria-hidden="true">' . esc_html( $row['label'] ) . '</span>';
         echo '</div>';
@@ -376,6 +374,9 @@ function webcare_render_setup_checklist( $has_report = false ) {
         return ! empty( $item[0] );
     } ) );
     $total = count( $items );
+    if ( $done === $total ) {
+        echo '<p class="webcare-complete">' . esc_html__( 'Setup complete', 'webcare' ) . '</p><details><summary>' . esc_html__( 'Show details', 'webcare' ) . '</summary>';
+    }
 
     echo '<p class="webcare-progress-text">' . esc_html( sprintf( /* translators: 1: number done, 2: total */ __( '%1$s of %2$s done', 'webcare' ), number_format_i18n( $done ), number_format_i18n( $total ) ) ) . '</p>';
     echo '<div class="webcare-progress" role="progressbar" aria-valuemin="0" aria-valuemax="' . esc_attr( (string) $total ) . '" aria-valuenow="' . esc_attr( (string) $done ) . '" aria-label="' . esc_attr__( 'Webcare setup', 'webcare' ) . '"><span style="width:' . esc_attr( (string) webcare_bar_percent( $done, $total ) ) . '%"></span></div>';
@@ -396,7 +397,10 @@ function webcare_render_setup_checklist( $has_report = false ) {
     }
     if ( $has_report ) {
         echo '<p class="webcare-help">' . esc_html__( 'APM sends your full report to you as a PDF. Email us if you have any questions.', 'webcare' ) . '</p>';
-        return;
+    } else {
+        echo '<p class="webcare-help">' . esc_html__( 'Your quarterly website health check comes from APM; we\'ll show a plain-English summary here once it\'s available.', 'webcare' ) . '</p>';
     }
-    echo '<p class="webcare-help">' . esc_html__( 'Your quarterly website health check comes from APM; we\'ll show a plain-English summary here once it\'s available.', 'webcare' ) . '</p>';
+    if ( $done === $total ) {
+        echo '</details>';
+    }
 }
