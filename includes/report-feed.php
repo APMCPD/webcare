@@ -371,6 +371,9 @@ function webcare_build_report( $from_index, $to_index ) {
             'php_version'    => PHP_VERSION,
             'theme'          => webcare_feed_theme_name(),
             'updates'        => webcare_feed_update_counts(),
+            'recent_updates'   => webcare_update_history( time() - 7 * DAY_IN_SECONDS ),
+            'next_auto_update' => webcare_next_auto_update(),
+            'mail_failures'    => webcare_feed_mail_failures(),
             'active_plugins' => is_array( $active ) ? count( $active ) : 0,
         ],
         'business_details' => [
@@ -378,6 +381,22 @@ function webcare_build_report( $from_index, $to_index ) {
             'published' => webcare_feed_business_published(),
         ],
     ];
+}
+
+function webcare_feed_mail_failures() {
+    $summary = [ 'this_month' => 0, 'last_at' => null ];
+    try {
+        $data = get_option( 'webcare_mail_failures', [] );
+        if ( is_array( $data ) ) {
+            $months = $data['months'] ?? [];
+            $count = is_array( $months ) ? ( $months[ wp_date( 'Y_m' ) ] ?? 0 ) : 0;
+            $summary['this_month'] = is_numeric( $count ) ? max( 0, (int) $count ) : 0;
+            if ( is_numeric( $data['last_time'] ?? null ) && $data['last_time'] > 0 ) {
+                $summary['last_at'] = (int) $data['last_time'];
+            }
+        }
+    } catch ( Throwable $ignored ) {}
+    return $summary;
 }
 
 // Notes when APM last fetched, for the admin page. Written at most once an hour so a busy caller

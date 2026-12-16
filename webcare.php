@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Webcare Connect
  * Description: Connects this website to the APM Webcare service: your service details, website health, business details and change requests in one place.
- * Version: 1.11.0
+ * Version: 1.12.0
  * Author: APM
  * License: GPL-2.0+
  * Text Domain: webcare
@@ -10,6 +10,7 @@
  * Requires at least: 5.8
  *
  * Changelog:
+ * 1.12.0 - Update history on the Webcare page; recent updates, next automatic update and email failures shared with APM.
  * 1.11.0 - Clearer website figures, report dates and recent requests.
  * 1.10.0 - Show quarterly website reports received from APM Reach.
  * 1.9.2 - On sites with the Complianz cookie banner, visits and enquiry clicks are only counted after the visitor accepts statistics cookies.
@@ -64,7 +65,7 @@ if ( defined( 'WEBCARE_VERSION' ) ) {
 
 // IMPORTANT: this number must always match the "Version:" line in the header above.
 // Bump both together whenever you release an update.
-define( 'WEBCARE_VERSION', '1.11.0' );
+define( 'WEBCARE_VERSION', '1.12.0' );
 
 // Where change requests are emailed by default. A single site can override this by adding
 // define( 'WEBCARE_SUPPORT_EMAIL', '...' ); to its wp-config.php (optional).
@@ -104,6 +105,7 @@ add_action( 'admin_post_webcare_business', 'webcare_handle_business' );
 add_action( 'admin_post_webcare_new_key', 'webcare_handle_new_key' );
 add_action( 'admin_post_webcare_email_test', 'webcare_handle_email_test' );
 
+add_filter( 'upgrader_pre_install', 'webcare_note_old_version', 10, 2 );
 add_filter( 'upgrader_post_install', 'webcare_note_installed_item', PHP_INT_MAX, 2 );
 add_action( 'upgrader_process_complete', 'webcare_log_manual_updates', 10, 2 );
 add_action( 'automatic_updates_complete', 'webcare_log_automatic_updates' );

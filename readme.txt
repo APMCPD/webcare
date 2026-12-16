@@ -4,7 +4,7 @@ Tags: support, maintenance, requests
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.11.0
+Stable tag: 1.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -143,6 +143,9 @@ Sites running 1.9.0 or later get releases on two schedules. Test sites install a
 WARNING: if the tag does not exactly match the version number inside the plugin (for example the tag says v1.0.2 but the plugin still says 1.0.1), sites will keep offering the same update over and over again.
 
 == Changelog ==
+
+= 1.12.0 =
+* Update history on the Webcare page; recent updates, next automatic update and email failures shared with APM.
 
 = 1.11.0 =
 * See enquiries, email checks, updates and your latest report at a glance.

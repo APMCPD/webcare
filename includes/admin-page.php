@@ -659,6 +659,37 @@ function webcare_render_service_section() {
     }
 }
 
+function webcare_render_update_history() {
+    try {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+        $format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+        $rows = webcare_update_history();
+        echo '<h3>' . esc_html__( 'Update history', 'webcare' ) . '</h3>';
+        if ( $rows ) {
+            echo '<table class="widefat striped"><thead><tr>';
+            foreach ( [ __( 'Date', 'webcare' ), __( 'Item', 'webcare' ), __( 'Change', 'webcare' ), __( 'How', 'webcare' ) ] as $heading ) {
+                echo '<th scope="col">' . esc_html( $heading ) . '</th>';
+            }
+            echo '</tr></thead><tbody>';
+            $methods = [ 'auto' => __( 'automatic', 'webcare' ), 'manual' => __( 'by hand', 'webcare' ), '' => '' ];
+            foreach ( $rows as $row ) {
+                $change = '' !== $row['from'] ? $row['from'] . ' ' . "→" . ' ' . $row['to'] : sprintf( __( 'now %s', 'webcare' ), $row['to'] );
+                echo '<tr><td>' . esc_html( wp_date( $format, $row['at'] ) ) . '</td><td>' . esc_html( $row['label'] )
+                    . '</td><td>' . esc_html( $change ) . '</td><td>' . esc_html( $methods[ $row['how'] ] ) . '</td></tr>';
+            }
+            echo '</tbody></table>';
+        } else {
+            echo '<p>' . esc_html__( 'No updates recorded yet.', 'webcare' ) . '</p>';
+        }
+        $next = webcare_next_auto_update();
+        if ( $next ) {
+            echo '<p>' . esc_html( sprintf( __( 'Next automatic update check: %s', 'webcare' ), wp_date( $format, $next ) ) ) . '</p>';
+        }
+    } catch ( Throwable $ignored ) {}
+}
+
 function webcare_render_updates_card() {
     if ( ! current_user_can( 'manage_options' ) ) {
         return;
@@ -673,6 +704,7 @@ function webcare_render_updates_card() {
     <div id="webcare-updates">
         <h2><?php esc_html_e( 'Updates', 'webcare' ); ?></h2>
         <p><?php echo esc_html( webcare_update_count_text() ); ?></p>
+        <?php webcare_render_update_history(); ?>
         <p><?php echo esc_html( sprintf( __( 'Installed version: %s', 'webcare' ), WEBCARE_VERSION ) ); ?></p>
         <p><?php echo esc_html( $test ? __( 'This site gets updates: straight away (test site)', 'webcare' ) : sprintf( _n( 'This site gets updates: %d day after each release', 'This site gets updates: %d days after each release', $days, 'webcare' ), $days ) ); ?></p>
         <?php

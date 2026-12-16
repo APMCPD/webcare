@@ -3,6 +3,48 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+// Core_Upgrader bypasses the ordinary pre-install filter. Keep its starting version
+// before a core upgrade can load the replacement version.php.
+try {
+    $GLOBALS['webcare_old_versions']['core']['WordPress'] = $GLOBALS['wp_version'] ?? '';
+} catch ( Throwable $ignored ) {}
+
+function webcare_note_old_version( $response, $extra ) {
+    try {
+        foreach ( [ 'plugin', 'theme', 'core' ] as $type ) {
+            if ( 'core' === $type && 'core' === ( $extra['type'] ?? '' ) ) {
+                $GLOBALS['webcare_old_versions']['core']['WordPress'] = $GLOBALS['wp_version'] ?? '';
+                break;
+            }
+            $name = $extra[ $type ] ?? '';
+            if ( ! is_string( $name ) || '' === $name || validate_file( $name ) ) {
+                continue;
+            }
+            if ( 'theme' === $type ) {
+                $version = wp_get_theme( $name )->get( 'Version' );
+            } elseif ( 'plugin' === $type && is_file( WP_PLUGIN_DIR . '/' . $name ) ) {
+                $version = get_file_data( WP_PLUGIN_DIR . '/' . $name, [ 'version' => 'Version' ] )['version'];
+            } else {
+                continue;
+            }
+            $GLOBALS['webcare_old_versions'][ $type ][ $name ] = $version;
+        }
+    } catch ( Throwable $ignored ) {}
+    return $response;
+}
+
+function webcare_update_text( $value, $limit ) {
+    if ( ! is_string( $value ) ) {
+        return '';
+    }
+    return wp_html_excerpt( sanitize_text_field( $value ), $limit );
+}
+
+function webcare_update_slug( $name ) {
+    $parts = explode( '/', str_replace( chr( 92 ), '/', $name ) );
+    return count( $parts ) === 2 && '' !== $parts[0] ? $parts[0] : basename( end( $parts ), '.php' );
+}
+
 // Bulk completion names every requested item, even skipped or failed ones.
 // Remember the items that reached a successful installation in this request.
 function webcare_note_installed_item( $response, $extra ) {
@@ -53,7 +95,7 @@ function webcare_log_manual_updates( $upgrader, $extra ) {
                 $entries[] = [ 'at' => time(), 'type' => $type, 'name' => $name, 'version' => (string) $version ];
             }
         }
-        webcare_append_updates( $entries );
+        webcare_append_updates( $entries, 'manual' );
     } catch ( Throwable $ignored ) {}
 }
 
@@ -73,7 +115,7 @@ function webcare_log_automatic_updates( $results ) {
                 }
             }
         }
-        webcare_append_updates( $entries );
+        webcare_append_updates( $entries, 'auto' );
     } catch ( Throwable $ignored ) {}
 }
 
@@ -90,19 +132,78 @@ function webcare_update_totals() {
     return $totals;
 }
 
-function webcare_append_updates( $entries ) {
+function webcare_append_updates( $entries, $how ) {
     if ( ! $entries ) {
         return;
     }
+    foreach ( $entries as &$entry ) {
+        $type = $entry['type'];
+        $name = $entry['name'];
+        $label = '';
+        try {
+            if ( 'core' === $type ) {
+                $label = 'WordPress';
+            } elseif ( ! validate_file( $name ) ) {
+                if ( 'theme' === $type ) {
+                    $label = wp_get_theme( $name )->get( 'Name' );
+                } elseif ( is_file( WP_PLUGIN_DIR . '/' . $name ) ) {
+                    $label = get_file_data( WP_PLUGIN_DIR . '/' . $name, [ 'name' => 'Plugin Name' ] )['name'];
+                }
+            }
+        } catch ( Throwable $ignored ) {}
+        $entry['label'] = webcare_update_text( $label ?: webcare_update_slug( $name ), 80 );
+        $previous = $GLOBALS['webcare_old_versions'][ $type ][ $name ] ?? ( 'core' === $type ? ( $GLOBALS['wp_version'] ?? '' ) : '' );
+        $entry['from'] = is_string( $previous ) ? $previous : '';
+        $entry['how'] = $how;
+    }
+    unset( $entry );
     $log = get_option( 'webcare_update_log', [] );
     $cutoff = time() - 400 * DAY_IN_SECONDS;
     $recent = array_filter( is_array( $log ) ? $log : [], static function ( $entry ) use ( $cutoff ) {
-        return ( $entry['at'] ?? 0 ) >= $cutoff;
+        return is_array( $entry ) && is_numeric( $entry['at'] ?? null ) && $entry['at'] >= $cutoff;
     } );
     update_option( 'webcare_update_log', array_slice( array_merge( $recent, $entries ), -300 ), false );
     $totals = webcare_update_totals();
     $totals['count'] = (int) $totals['count'] + count( $entries );
     update_option( 'webcare_update_totals', $totals, false );
+}
+
+function webcare_update_history( $since = 0 ) {
+    try {
+        $log = get_option( 'webcare_update_log', [] );
+        $rows = [];
+        $now = time();
+        foreach ( is_array( $log ) ? array_reverse( $log ) : [] as $entry ) {
+            if ( ! is_array( $entry ) || ! is_numeric( $entry['at'] ?? null )
+                || $entry['at'] <= 0 || $entry['at'] < $since || $entry['at'] > $now
+                || ! in_array( $entry['type'] ?? '', [ 'plugin', 'theme', 'core' ], true ) ) {
+                continue;
+            }
+            $name = $entry['name'] ?? '';
+            $label = webcare_update_text( $entry['label'] ?? '', 80 );
+            $rows[] = [
+                'at'    => (int) $entry['at'],
+                'type'  => $entry['type'],
+                'label' => $label ?: webcare_update_text( is_string( $name ) ? ( $since ? webcare_update_slug( $name ) : $name ) : '', 80 ),
+                'from'  => webcare_update_text( $entry['from'] ?? '', $since ? 20 : 40 ),
+                'to'    => webcare_update_text( $entry['version'] ?? '', $since ? 20 : 40 ),
+                'how'   => in_array( $entry['how'] ?? '', [ 'manual', 'auto' ], true ) ? $entry['how'] : '',
+            ];
+        }
+        // The log is written oldest first, so reversed it is already newest first (keeps same-second order).
+        return array_slice( $rows, 0, 50 );
+    } catch ( Throwable $ignored ) {
+        return [];
+    }
+}
+
+function webcare_next_auto_update() {
+    try {
+        $at = wp_next_scheduled( 'wp_version_check' );
+        return is_numeric( $at ) && $at > 0 ? (int) $at : null;
+    } catch ( Throwable $ignored ) {
+        return null;
+    }
 }
 
 function webcare_update_count_text() {
